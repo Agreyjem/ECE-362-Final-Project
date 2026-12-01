@@ -67,6 +67,12 @@ extern lcd_dev_t lcddev;
 #define LGRAYBLUE   0XA651
 #define LBBLUE      0X2B12
 
+#define PIN_SDI    15
+#define PIN_CS     13
+#define PIN_SCK    14
+#define PIN_DC     17
+#define PIN_nRESET 16
+
 void LCD_Setup(void);
 void LCD_Init(void (*reset)(int), void (*select)(int), void (*reg_select)(int));
 void LCD_Clear(u16 Color);

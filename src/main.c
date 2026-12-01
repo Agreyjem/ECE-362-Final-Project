@@ -4,34 +4,14 @@
 #include <stdio.h>
 #include <string.h>
 #include <math.h>   
+#include "header.h"
 #include "uartcustom.h" // uartcustom includes header 
 #include "spinning.h"
 #include "audio.h"
 #include "motor.h"
 
-/****************************************** */
-#define PIN_SDI    15
-#define PIN_CS     13
-#define PIN_SCK    14
-#define PIN_DC     17
-#define PIN_nRESET 16
 #define THRESH 500
 #define PIN_ROLE   19
-
-// Uncomment the following #define when 
-// you are ready to run Step 3.
-
-// WARNING: The process will take a VERY 
-// long time as it compiles and uploads 
-// all the image frames into the uploaded 
-// binary!  Expect to wait 5 minutes.
-// #define ANIMATION
-
-/****************************************** */
-#ifdef ANIMATION
-#include "images.h"
-#endif
-/****************************************** */
 
 BeybladeConfig configbeyblade(void);
 
@@ -59,39 +39,19 @@ static Body bodies[N_BODIES];
 static bool launch_started = false;  
 static bool launched = false;  
 static bool shown_waiting = false;
+Picture* load_image(const char* image_data);
+void free_image(Picture* pic);
 
 
 // ============================== Role detection ==============================
 // Runs once at boot. Same binary on both boards; a jumper decides the role.
-static void init_role(void) {
-    gpio_init(PIN_ROLE);
-    gpio_set_dir(PIN_ROLE, GPIO_IN);
-    gpio_pull_up(PIN_ROLE);
+static void init_role(int pin_role) {
+    gpio_init(pin_role);
+    gpio_set_dir(pin_role, GPIO_IN);
+    gpio_pull_up(pin_role);
     sleep_ms(5);                       // let the pull-up settle
-    is_leader = gpio_get(PIN_ROLE);    // high = leader, jumpered low = follower
+    is_leader = gpio_get(pin_role);    // high = leader, jumpered low = follower
 }
-void init_spi_lcd() {
-    gpio_set_function(PIN_CS, GPIO_FUNC_SIO);
-    gpio_set_function(PIN_DC, GPIO_FUNC_SIO);
-    gpio_set_function(PIN_nRESET, GPIO_FUNC_SIO);
-
-    gpio_set_dir(PIN_CS, GPIO_OUT);
-    gpio_set_dir(PIN_DC, GPIO_OUT);
-    gpio_set_dir(PIN_nRESET, GPIO_OUT);
-
-    gpio_put(PIN_CS, 1); // CS high
-    gpio_put(PIN_DC, 0); // DC low
-    gpio_put(PIN_nRESET, 1); // nRESET high
-
-    // initialize SPI1 with 48 MHz clock
-    gpio_set_function(PIN_SCK, GPIO_FUNC_SPI);
-    gpio_set_function(PIN_SDI, GPIO_FUNC_SPI);
-    spi_init(spi1, 100 * 1000 * 1000);
-    spi_set_format(spi1, 8, SPI_CPOL_0, SPI_CPHA_0, SPI_MSB_FIRST);
-}
-
-Picture* load_image(const char* image_data);
-void free_image(Picture* pic);
 
 // Returns true once this board's launch is captured.
 static bool capture_launch_step(float *speed, float *angle) {
@@ -289,8 +249,6 @@ static void handle_incoming_as_follower(void) {
     }
 }
 
-// ============================== Main ==============================
-#ifndef ANIMATION
 int main(void) {
     init_uart();
     init_uart_irq();
@@ -299,7 +257,7 @@ int main(void) {
     LCD_Clear(BLACK);
     if (!init_dcollect()) panic("Failed to initialize launch sensors");
 
-    init_role();
+    init_role(PIN_ROLE);
     if (is_leader) enter_start();
     else enter_wait();
 
@@ -424,24 +382,3 @@ int main(void) {
         }
     }
 }
-
-#else  // ANIMATION
-int main(void) {
-    init_uart();
-    init_uart_irq();
-    init_spi_lcd();
-    LCD_Setup();
-    LCD_Clear(BLACK);
-
-    int frame_index = 0;
-    for (;;) {
-        Picture* frame_pic = load_image(mystery_frames[frame_index]);
-        if (frame_pic) {
-            LCD_DrawPicture(0, 0, frame_pic);
-            free_image(frame_pic);
-        }
-        if (++frame_index >= mystery_frame_count) frame_index = 0;
-        sleep_ms(1);
-    }
-}
-#endif
