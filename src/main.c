@@ -7,6 +7,7 @@
 #include "uartcustom.h" // uartcustom includes header 
 #include "spinning.h"
 #include "audio.h"
+#include "motor.h"
 
 /****************************************** */
 #define PIN_SDI    15
@@ -15,7 +16,7 @@
 #define PIN_DC     17
 #define PIN_nRESET 16
 #define THRESH 500
-#define PIN_ROLE   10
+#define PIN_ROLE   9
 
 // Uncomment the following #define when 
 // you are ready to run Step 3.
@@ -55,6 +56,10 @@ static float speedFollower = 0;
 static bool  have_leader_launch   = false;  
 static bool  have_follower_launch = false; 
 static Body bodies[N_BODIES];
+static bool launch_started = false;  
+static bool launched = false;  
+static bool shown_waiting = false;
+
 
 // ============================== Role detection ==============================
 // Runs once at boot. Same binary on both boards; a jumper decides the role.
@@ -88,6 +93,21 @@ void init_spi_lcd() {
 Picture* load_image(const char* image_data);
 void free_image(Picture* pic);
 
+// Returns true once this board's launch is captured.
+static bool capture_launch_step(float *speed, float *angle) {
+    if (launched) return true;
+    if (!launch_started) {
+        start_dcollect();
+        launch_started = true;
+    }
+    launch_capture_status_t st = update_dcollect(speed, angle);
+    if (st == LAUNCH_CAPTURE_ERROR) {
+        panic("Launch sensor read failed");   // or show an error on the LCD instead
+    }
+    if (st == LAUNCH_CAPTURE_READY) launched = true;
+    sleep_ms(15);                              // matches your test main
+    return launched;
+}
 
 // Make things easier to keep track of for each "body".
 int handle_collision(Body *a, Body *b) {
@@ -184,6 +204,15 @@ static void enter_start(void) {           // leader title screen + HELLO retries
 }
 
 static void enter_choose(void) {
+    chosen = have_p1 = have_p2 = false;
+    launch_started = false;
+    launched = false;
+    have_follower_launch = false;
+    shown_waiting = false;
+    speedLeader = 0;
+    angleLeader = 0;
+    speedFollower = 0;
+    angleFollower = 0;
     state = GS_CHOOSE;
     memset(&p1_config, 0, sizeof(p1_config));
     memset(&p2_config, 0, sizeof(p2_config));
@@ -200,9 +229,8 @@ static void enter_battle(void) {
 
 static void enter_end_leader(void) {
     state = GS_END;
-    // TODO: fill in the real launch angle/speed for each player.
-    float p1_angle = 0, p1_speed = 0, p2_angle = 0, p2_speed = 0;
-    winner = (uint8_t)determineWinner(p1_angle, p1_speed, p2_angle, p2_speed,
+    winner = (uint8_t)determineWinner(angleLeader, speedLeader,
+                                      angleFollower, speedFollower,
                                       p1_config, p2_config);
     winner_sent = false;
     show_result(winner);
@@ -227,17 +255,14 @@ static void handle_incoming_as_follower(void) {
         }
         break;
 
-    // case CMD_GET_LAUNCH:
-    //     if (state == GS_CHOOSE && chosen) {
-    //         float a, s;
-    //         getMotorRPM(&s);
-    //         getMPUAngle(&a);
-    //         uint8_t buf[8];
-    //         memcpy(buf,     &a, 4);
-    //         memcpy(buf + 4, &s, 4);
-    //         send_frame(CMD_LAUNCH_RESP, buf, sizeof(buf));
-    //     }
-    //     break;
+    case CMD_GET_LAUNCH:
+        if (state == GS_CHOOSE && launched) {
+            uint8_t buf[8];
+            memcpy(buf,     &angleFollower, 4);
+            memcpy(buf + 4, &speedFollower, 4);
+            send_frame(CMD_LAUNCH_RESP, buf, sizeof(buf));
+        }
+        break;
 
     case CMD_CONFIG:
         if (unpack_config(&f, &p1_config)) {
@@ -272,10 +297,11 @@ int main(void) {
     init_spi_lcd();
     LCD_Setup();
     LCD_Clear(BLACK);
+    if (!init_dcollect()) panic("Failed to initialize launch sensors");
 
     init_role();
     if (is_leader) enter_start();
-    else           enter_wait();
+    else enter_wait();
 
     for (;;) {
         // Only the follower polls frames here. The leader uses
@@ -298,39 +324,43 @@ int main(void) {
                     p1_config = configbeyblade();
                     chosen = true;
                     LCD_Clear(BLACK);
-                    LCD_DrawString(30, 150, CYAN, BLACK, "Waiting for opponent", 16, 1);
+                    LCD_DrawString(40, 150, CYAN, BLACK, "Launch your Beyblade!", 16, 1);
                 }
+                // leader's own launch (loops back through here until READY)
+                if (!capture_launch_step(&speedLeader, &angleLeader)) break;
+
                 if (!have_p2) {
                     if (!request_slave_config(&p2_config)) { sleep_ms(150); break; }
                     have_p2 = true;
                 }
-                // if (!have_leader_launch) {
-                //     getMotorRPM(&speedLeader);
-                //     getMPUAngle(&angleLeader);
-                //     have_leader_launch = true;
-                // }
-                // if (!have_follower_launch) {
-                //     if (!request_slave_launch(&angleFollower, &speedFollower)) {
-                //         sleep_ms(150);
-                //         break;                      // retry next pass, same pattern as config
-                //     }
-                //     have_follower_launch = true;
-                // }
+                if (!have_follower_launch) {
+                    if (!request_slave_launch(&angleFollower, &speedFollower)) {
+                        sleep_ms(150);
+                        break;
+                    }
+                    have_follower_launch = true;
+                }
                 uint8_t buf[CONFIG_WIRE_SIZE];
                 pack_config(&p1_config, buf);
                 if (send_reliable(CMD_CONFIG, buf, sizeof(buf)) &&
                     send_reliable(CMD_START, NULL, 0)) {
                     enter_battle();
                 } else {
-                    sleep_ms(200);            // retry next pass
+                    sleep_ms(200);
                 }
             } else {
                 if (!chosen) {
                     p2_config = configbeyblade();
                     chosen = true;
-                    drain_rx();               // drop polls that arrived while we were busy
+                    drain_rx();
+                    LCD_Clear(BLACK);
+                    LCD_DrawString(40, 150, CYAN, BLACK, "Launch your Beyblade!", 16, 1);
+                }
+                capture_launch_step(&speedFollower, &angleFollower);
+                if (launched && !shown_waiting) {   // optional: static bool, redraw once
                     LCD_Clear(BLACK);
                     LCD_DrawString(30, 150, CYAN, BLACK, "Waiting for opponent", 16, 1);
+                    shown_waiting = true;
                 }
             }
             break;

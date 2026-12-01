@@ -1,75 +1,83 @@
-#include <stdio.h>
-#include <string.h>
+#include <math.h>
 #include <stdint.h>
 #include <stdbool.h>
 
 #include "pico/stdlib.h"
 #include "hardware/adc.h"
-#include "hardware/irq.h"
 #include "hardware/structs/adc.h"
-#include "hardware/structs/timer.h"
-#include "hardware/timer.h"
 #include "motor.h"
+#include "mpu.h"
 
-void init_adc_freerun() {
-    // fill in
+#define CAPTURE_WINDOW_US   5000000u   // same 5 s window the old timer ISR used
+#define ADC_MAX             4095.0f
+#define ANGLE_MAX_DEG       180.0f     // angle normalization range
+
+// Which axis counts as "the" launch angle. 0 = x, 1 = y, 2 = z.
+#define LAUNCH_ANGLE_AXIS   0
+
+static bool     initialized = false;
+static bool     running     = false;
+static uint64_t deadline_us = 0;
+
+static absolute_time_t prev_time;
+static float cur_x, cur_y, cur_z;      // integrated orientation
+
+static int   peak_adc;
+static float peak_angle;               // raw degrees at the moment of peak speed
+
+static void init_adc_freerun(void) {
     adc_init();
     adc_gpio_init(45);
     adc_select_input(5);
-    adc_run(true); // enable with bit 3 of adc_hw->cs register, 96 cycle, 500kS/s
-}
-//////////////////////////////////////////////////////////////////////////////
-
-void reset_isr(void) {
-    timer0_hw->intr = 1u << 2;
-
-    data_done = 1;
-
-    timer0_hw->alarm[2] = timer0_hw->timerawl + 5000000;
+    adc_run(true);                     // free-running, 96-cycle, ~500 kS/s
 }
 
-void init_timer(void) {
-    irq_set_exclusive_handler(TIMER0_IRQ_2, reset_isr);
-    irq_set_enabled(TIMER0_IRQ_2, true);
-
-    timer0_hw->inte |= 1u << 2;
-    timer0_hw->alarm[2] = timer0_hw->timerawl + 5000000;
-    data_done = 0;
-}
-
-void run_dcollect(int* spinspeed, float* angle_x, float* angle_y, float* angle_z) {
-    int result = 0;
-    float anglex = 0.0f;
-    float angley = 0.0f;
-    float anglez = 0.0f;
-
-    while (!data_done) {
-        result = adc_hw->result;
-
-        if (result > *spinspeed) {
-            *spinspeed = result;
-            *angle_x = anglex;
-            *angle_y = angley;
-            *angle_z = anglez;
-        }
-
-        update_orientation(&anglex, &angley, &anglez, previous_time);
-        previous_time = get_absolute_time();
-
-        printf("ADC Result: %d | Highest Result: %d x %f y %f z %f\r",
-               result, *spinspeed, *angle_x, *angle_y, *angle_z);
-
-        fflush(stdout);
-        sleep_ms(15);
-    }
-}
-
-void init_dcollect() {
-    stdio_init_all();
+bool init_dcollect(void) {
+    // No stdio_init_all() here: main owns stdio/UART setup.
     init_adc_freerun();
-    mpu6050_init();
-    init_timer();
-    data_done = 0;
-    // we need to print something before this happens
-    sleep_ms(2000);
+    mpu6050_init();                    // change this if yours returns a status
+    initialized = true;
+    running = false;
+    return true;
+}
+
+void start_dcollect(void) {
+    cur_x = cur_y = cur_z = 0.0f;
+    peak_adc = 0;
+    peak_angle = 0.0f;
+    prev_time = get_absolute_time();
+    deadline_us = time_us_64() + CAPTURE_WINDOW_US;
+    running = true;
+}
+
+launch_capture_status_t update_dcollect(float *speed, float *angle) {
+    if (!initialized) return LAUNCH_CAPTURE_ERROR;
+    if (!running)     return LAUNCH_CAPTURE_IDLE;
+
+    // One step: sample ADC, advance the orientation estimate.
+    int result = (int)adc_hw->result;
+
+    update_orientation(&cur_x, &cur_y, &cur_z, prev_time);
+    prev_time = get_absolute_time();
+
+    float a = (LAUNCH_ANGLE_AXIS == 0) ? cur_x :
+              (LAUNCH_ANGLE_AXIS == 1) ? cur_y : cur_z;
+
+    if (result > peak_adc) {
+        peak_adc = result;
+        peak_angle = a;
+    }
+
+    if (time_us_64() < deadline_us) return LAUNCH_CAPTURE_RUNNING;
+
+    // Window over: normalize and hand back the result.
+    float s = (float)peak_adc / ADC_MAX;
+    float n = fabsf(peak_angle) / ANGLE_MAX_DEG;
+    if (s > 1.0f) s = 1.0f;
+    if (n > 1.0f) n = 1.0f;
+
+    *speed = s;
+    *angle = n;
+    running = false;
+    return LAUNCH_CAPTURE_READY;
 }

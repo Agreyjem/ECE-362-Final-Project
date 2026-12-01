@@ -3,6 +3,7 @@
 #include "hardware/i2c.h"
 #include "lcd.h"
 #include "hardware/spi.h"
+#include "mpu.h"
 
 // ***************************************
 
@@ -16,7 +17,7 @@
 #define I2C_SDA            10
 #define I2C_SCL            11
 
-#define GYRO_SENSITIVITY   400.0f
+#define GYRO_SENSITIVITY 16.4f  
 
 
 void update_orientation(float * angle_x, float * angle_y, float * angle_z, absolute_time_t previous_time)
@@ -54,7 +55,7 @@ void mpu6050_init(void)
     uint8_t data[2];
 
     data[0] = PWR_MGMT_1;
-    data[1] = 0x00;
+    data[1] = 0x18; 
 
     i2c_write_blocking(I2C_PORT, MPU6050_ADDR,
                        data, 2, false);
@@ -94,22 +95,22 @@ void mpu6050_read_gyro(float *gx, float *gy, float *gz)
 }
 
 
-double mpu_getreading(void)
-{
-    float angle_x = 0.0f;
-    float angle_y = 0.0f;
-    float angle_z = 0.0f;
+// double mpu_getreading(void)
+// {
+//     float angle_x = 0.0f;
+//     float angle_y = 0.0f;
+//     float angle_z = 0.0f;
 
-    absolute_time_t previous_time;
+//     absolute_time_t previous_time;
 
-    stdio_init_all();
-    mpu6050_init();
-    sleep_ms(2000);
-    previous_time = get_absolute_time();
+//     stdio_init_all();
+//     mpu6050_init();
+//     sleep_ms(2000);
+//     previous_time = get_absolute_time();
     
-    update_orientation(&angle_x, &angle_y, &angle_z, previous_time);
-    sleep_ms(1000);
+//     update_orientation(&angle_x, &angle_y, &angle_z, previous_time);
+//     sleep_ms(1000);
 
-    return angle_y;
+//     return angle_y;
 
-}
+// }
