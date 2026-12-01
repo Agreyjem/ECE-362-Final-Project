@@ -16,7 +16,7 @@
 #define PIN_DC     17
 #define PIN_nRESET 16
 #define THRESH 500
-#define PIN_ROLE   9
+#define PIN_ROLE   11
 
 // Uncomment the following #define when 
 // you are ready to run Step 3.
