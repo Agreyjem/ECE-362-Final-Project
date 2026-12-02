@@ -8,9 +8,9 @@
 #include "motor.h"
 #include "mpu.h"
 
-#define CAPTURE_WINDOW_US   5000000u   // same 5 s window the old timer ISR used
-#define ADC_MAX             4095.0f
-#define ANGLE_MAX_DEG       180.0f     // angle normalization range
+#define CAPTURE_WINDOW_US   1000000u   // same 5 s window the old timer ISR used
+#define ADC_MAX             1
+#define ANGLE_MAX_DEG       1     // angle normalization range
 
 // Which axis counts as "the" launch angle. 0 = x, 1 = y, 2 = z.
 #define LAUNCH_ANGLE_AXIS   0
@@ -72,10 +72,11 @@ launch_capture_status_t update_dcollect(float *speed, float *angle) {
     if (time_us_64() < deadline_us) return LAUNCH_CAPTURE_RUNNING;
 
     // Window over: normalize and hand back the result.
-    float s = (float)peak_adc / ADC_MAX;
+    float s = (float)((4 * peak_adc / ADC_MAX) - 100);
     float n = fabsf(peak_angle) / ANGLE_MAX_DEG;
-    if (s > 1.0f) s = 1.0f;
-    if (n > 1.0f) n = 1.0f;
+    if (s > 100.0f) s = 100.0f;
+    if (s < 10) s = 10;
+    if (n > 180.0f) n = 180.0f;
 
     *speed = s;
     *angle = n;
