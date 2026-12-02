@@ -201,6 +201,9 @@ static void enter_end_leader(void) {
                                       p1_config, p2_config);
     winner_sent = false;
     show_result(winner);
+    sound_init();
+    play_winner();
+    sound_wait();
 }
 
 // ============================== Follower message handler ==============================
