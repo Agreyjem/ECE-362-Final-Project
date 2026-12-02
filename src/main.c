@@ -33,6 +33,7 @@ static float angleLeader = 0;
 static float speedLeader = 0;
 static float angleFollower = 0;
 static float speedFollower = 0;
+static bool startedCapture = false;
 static bool  have_leader_launch   = false;  
 static bool  have_follower_launch = false; 
 static Body bodies[N_BODIES];
@@ -57,6 +58,12 @@ static void init_role(int pin_role) {
 static bool capture_launch_step(float *speed, float *angle) {
     if (launched) return true;
     if (!launch_started) {
+        if (!startedCapture){
+            if (!init_dcollect()) {
+                panic("Failed to initialize launch sensors");
+            }
+            startedCapture = true;
+        }
         start_dcollect();
         launch_started = true;
     }
@@ -255,7 +262,6 @@ int main(void) {
     init_spi_lcd();
     LCD_Setup();
     LCD_Clear(BLACK);
-    if (!init_dcollect()) panic("Failed to initialize launch sensors");
 
     init_role(PIN_ROLE);
     if (is_leader) enter_start();

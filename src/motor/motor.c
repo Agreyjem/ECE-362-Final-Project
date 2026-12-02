@@ -35,7 +35,7 @@ static void init_adc_freerun(void) {
 bool init_dcollect(void) {
     // No stdio_init_all() here: main owns stdio/UART setup.
     init_adc_freerun();
-    mpu6050_init();                    // change this if yours returns a status
+    mpu6050_init();
     initialized = true;
     running = false;
     return true;
@@ -45,6 +45,7 @@ void start_dcollect(void) {
     cur_x = cur_y = cur_z = 0.0f;
     peak_adc = 0;
     peak_angle = 0.0f;
+    adc_run(true);
     prev_time = get_absolute_time();
     deadline_us = time_us_64() + CAPTURE_WINDOW_US;
     running = true;
@@ -79,5 +80,6 @@ launch_capture_status_t update_dcollect(float *speed, float *angle) {
     *speed = s;
     *angle = n;
     running = false;
+    adc_run(false);
     return LAUNCH_CAPTURE_READY;
 }
