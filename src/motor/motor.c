@@ -8,7 +8,7 @@
 #include "motor.h"
 #include "mpu.h"
 
-#define CAPTURE_WINDOW_US   1000000u   // same 5 s window the old timer ISR used
+#define CAPTURE_WINDOW_US   5000000u   // same 5 s window the old timer ISR used
 #define ADC_MAX             1
 #define ANGLE_MAX_DEG       1     // angle normalization range
 
