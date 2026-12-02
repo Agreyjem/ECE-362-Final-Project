@@ -318,14 +318,8 @@ int main(void) {
                     LCD_Clear(BLACK);
                     LCD_DrawString(40, 150, CYAN, BLACK, "Launch your Beyblade!", 16, 1);
                 }
-<<<<<<< HEAD
                 if (!capture_launch_step(&speedFollower, &angleFollower)) break;
                 // update_dcollect(&speedFollower, &angleFollower);
-=======
-                // capture_launch_step(&speedFollower, &angleFollower);
-                update_dcollect(&speedFollower, &angleFollower);
-                launched = true;
->>>>>>> refs/remotes/origin/main
                 if (launched && !shown_waiting) {   // optional: static bool, redraw once
                     LCD_Clear(BLACK);
                     LCD_DrawString(30, 150, CYAN, BLACK, "Waiting for opponent", 16, 1);
