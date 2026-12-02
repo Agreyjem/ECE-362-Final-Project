@@ -189,14 +189,13 @@ static void enter_battle(void) {
 
 static void enter_end_leader(void) {
     state = GS_END;
+    LCD_Clear(BLACK);
+
     winner = (uint8_t)determineWinner(angleLeader, speedLeader,
                                       angleFollower, speedFollower,
                                       p1_config, p2_config);
     winner_sent = false;
     show_result(winner);
-    sound_init();
-    play_winner();
-    sound_wait();
 }
 
 // ============================== Follower message handler ==============================
@@ -374,14 +373,25 @@ int main(void) {
             }
             // Leader decides when the match ends. Follower stays in the battle
             // until CMD_WINNER arrives (handled above).
-            if (is_leader && ++frame_count > THRESH) enter_end_leader();
+            if (is_leader && ++frame_count > THRESH) 
+            {
+                // play_winner();
+                // sound_wait();
+                enter_end_leader();
+            }
             break;
 
         case GS_END:
             if (is_leader) {
                 if (!winner_sent) {
-                    if (send_reliable(CMD_WINNER, &winner, 1)) winner_sent = true;
-                    else { sleep_ms(200); break; }
+                    if (send_reliable(CMD_WINNER, &winner, 1)) 
+                    {
+                    winner_sent = true;
+                    sound_init();
+                    play_winner();
+                    sound_wait();
+                    }
+                    else { sleep_ms(200); play_loser(); sound_wait(); break; }
                 }
                 sleep_ms(3000);
                 enter_start();                
