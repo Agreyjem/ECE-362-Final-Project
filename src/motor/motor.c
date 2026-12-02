@@ -8,7 +8,7 @@
 #include "motor.h"
 #include "mpu.h"
 
-#define CAPTURE_WINDOW_US   1000000u   // same 5 s window the old timer ISR used
+#define CAPTURE_WINDOW_US   5000000u   // same 5 s window the old timer ISR used
 #define ADC_MAX             1
 #define ANGLE_MAX_DEG       1     // angle normalization range
 
@@ -51,25 +51,26 @@ void start_dcollect(void) {
     running = true;
 }
 
-launch_capture_status_t update_dcollect(float *speed, float *angle) {
+void update_dcollect(float *speed, float *angle) {
     if (!initialized) return LAUNCH_CAPTURE_ERROR;
     if (!running)     return LAUNCH_CAPTURE_IDLE;
 
     // One step: sample ADC, advance the orientation estimate.
-    int result = (int)adc_hw->result;
-
-    update_orientation(&cur_x, &cur_y, &cur_z, prev_time);
-    prev_time = get_absolute_time();
-
-    float a = (LAUNCH_ANGLE_AXIS == 0) ? cur_x :
-              (LAUNCH_ANGLE_AXIS == 1) ? cur_y : cur_z;
-
-    if (result > peak_adc) {
-        peak_adc = result;
-        peak_angle = a;
+    while (time_us_64() < deadline_us) {
+        int result = (int)adc_hw->result;
+    
+        update_orientation(&cur_x, &cur_y, &cur_z, prev_time);
+        prev_time = get_absolute_time();
+    
+        float a = (LAUNCH_ANGLE_AXIS == 0) ? cur_x :
+                  (LAUNCH_ANGLE_AXIS == 1) ? cur_y : cur_z;
+    
+        if (result > peak_adc) {
+            peak_adc = result;
+            peak_angle = a;
+        }
     }
-
-    if (time_us_64() < deadline_us) return LAUNCH_CAPTURE_RUNNING;
+    // if (time_us_64() > deadline_us) return LAUNCH_CAPTURE_RUNNING;
 
     // Window over: normalize and hand back the result.
     float s = (float)((4 * peak_adc / ADC_MAX) - 100);
@@ -82,5 +83,5 @@ launch_capture_status_t update_dcollect(float *speed, float *angle) {
     *angle = n;
     running = false;
     adc_run(false);
-    return LAUNCH_CAPTURE_READY;
+    return;
 }

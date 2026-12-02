@@ -297,6 +297,7 @@ int main(void) {
                 
                 // if (!capture_launch_step(&speedLeader, &angleLeader)) break;
 
+                // never happens
                 if (!have_p2) {
                     if (!request_slave_config(&p2_config)) { sleep_ms(150); break; }
                     have_p2 = true;
