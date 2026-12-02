@@ -123,9 +123,9 @@ int handle_collision(Body *a, Body *b) {
 
 }
 static void reset_bodies(void) {
-    bodies[0] = (Body){ .x=120.0f, .y=100.0f, .vx= 1.2f, .vy= 0.5f, .mass=20.0f,
+    bodies[0] = (Body){ .x=120.0f, .y=100.0f, .vx= speedLeader/100, .vy= speedLeader/100, .mass=20.0f,
                         .radius=10, .restitution=1, .outcolor=RED,  .incolor=BLUE };
-    bodies[1] = (Body){ .x=180.0f, .y=250.0f, .vx=-0.8f, .vy=-1.0f, .mass=25.0f,
+    bodies[1] = (Body){ .x=180.0f, .y=250.0f, .vx=-speedFollower/100, .vy=-speedFollower/100, .mass=25.0f,
                         .radius=10, .restitution=1, .outcolor=LIME, .incolor=RED };
 }
 
