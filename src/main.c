@@ -58,12 +58,6 @@ static void init_role(int pin_role) {
 static bool capture_launch_step(float *speed, float *angle) {
     if (launched) return true;
     if (!launch_started) {
-        if (!startedCapture){
-            if (!init_dcollect()) {
-                panic("Failed to initialize launch sensors");
-            }
-            startedCapture = true;
-        }
         start_dcollect();
         launch_started = true;
     }
@@ -72,10 +66,9 @@ static bool capture_launch_step(float *speed, float *angle) {
         panic("Launch sensor read failed");   // or show an error on the LCD instead
     }
     if (st == LAUNCH_CAPTURE_READY) launched = true;
-    sleep_ms(15);                              // matches your test main
+    else sleep_ms(15);                              // matches your test main
     return launched;
 }
-
 // Make things easier to keep track of for each "body".
 int handle_collision(Body *a, Body *b) {
     float dx = b->x - a->x;
@@ -296,9 +289,9 @@ int main(void) {
                     LCD_DrawString(40, 150, CYAN, BLACK, "Launch your Beyblade!", 16, 1);
                 }
                 // leader's own launch (loops back through here until READY)
-                update_dcollect(&speedLeader, &angleLeader);
+                // update_dcollect(&speedLeader, &angleLeader);
                 
-                // if (!capture_launch_step(&speedLeader, &angleLeader)) break;
+                if (!capture_launch_step(&speedLeader, &angleLeader)) break;
 
                 if (!have_p2) {
                     if (!request_slave_config(&p2_config)) { sleep_ms(150); break; }
@@ -319,6 +312,7 @@ int main(void) {
                 } else {
                     sleep_ms(200);
                 }
+
             } else {
                 if (!chosen) {
                     p2_config = configbeyblade();
@@ -327,9 +321,8 @@ int main(void) {
                     LCD_Clear(BLACK);
                     LCD_DrawString(40, 150, CYAN, BLACK, "Launch your Beyblade!", 16, 1);
                 }
-                // capture_launch_step(&speedFollower, &angleFollower);
-                update_dcollect(&speedFollower, &angleFollower);
-                launched = true;
+                if (!capture_launch_step(&speedFollower, &angleFollower)) break;
+                // update_dcollect(&speedFollower, &angleFollower);
                 if (launched && !shown_waiting) {   // optional: static bool, redraw once
                     LCD_Clear(BLACK);
                     LCD_DrawString(30, 150, CYAN, BLACK, "Waiting for opponent", 16, 1);
