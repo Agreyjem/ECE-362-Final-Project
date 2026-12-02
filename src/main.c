@@ -326,6 +326,7 @@ int main(void) {
                 }
                 // capture_launch_step(&speedFollower, &angleFollower);
                 update_dcollect(&speedFollower, &angleFollower);
+                launched = true;
                 if (launched && !shown_waiting) {   // optional: static bool, redraw once
                     LCD_Clear(BLACK);
                     LCD_DrawString(30, 150, CYAN, BLACK, "Waiting for opponent", 16, 1);
