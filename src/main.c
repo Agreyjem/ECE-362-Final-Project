@@ -260,6 +260,8 @@ int main(void) {
     init_uart();
     init_uart_irq();
     init_spi_lcd();
+    init_dcollect();
+    start_dcollect();
     LCD_Setup();
     LCD_Clear(BLACK);
 
@@ -291,7 +293,9 @@ int main(void) {
                     LCD_DrawString(40, 150, CYAN, BLACK, "Launch your Beyblade!", 16, 1);
                 }
                 // leader's own launch (loops back through here until READY)
-                if (!capture_launch_step(&speedLeader, &angleLeader)) break;
+                update_dcollect(&speedLeader, &angleLeader);
+                
+                // if (!capture_launch_step(&speedLeader, &angleLeader)) break;
 
                 if (!have_p2) {
                     if (!request_slave_config(&p2_config)) { sleep_ms(150); break; }
@@ -320,7 +324,8 @@ int main(void) {
                     LCD_Clear(BLACK);
                     LCD_DrawString(40, 150, CYAN, BLACK, "Launch your Beyblade!", 16, 1);
                 }
-                capture_launch_step(&speedFollower, &angleFollower);
+                // capture_launch_step(&speedFollower, &angleFollower);
+                update_dcollect(&speedFollower, &angleFollower);
                 if (launched && !shown_waiting) {   // optional: static bool, redraw once
                     LCD_Clear(BLACK);
                     LCD_DrawString(30, 150, CYAN, BLACK, "Waiting for opponent", 16, 1);
